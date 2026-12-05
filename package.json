@@ -1,5 +1,5 @@
 {
-  "name": "konkurrent-tjek",
+  "name": "annonceradar",
   "private": true,
   "type": "module",
   "description": "Slå en konkurrents annoncer op ud fra domænet: Meta og Google, landingssider, rækkevidde og anslået forbrug.",
@@ -7,7 +7,7 @@
     "start": "node app.mjs --open",
     "test": "node --test funnels.test.mjs",
     "tjek": "node funnels.mjs",
-    "pak": "npx -y @anthropic-ai/mcpb@2.1.2 pack . konkurrent-tjek.mcpb",
+    "pak": "npx -y @anthropic-ai/mcpb@2.1.2 pack . annonceradar.mcpb",
     "lav-app": "node lav-app.mjs"
   },
   "dependencies": {
@@ -15,7 +15,7 @@
     "playwright": "1.62.1",
     "zod": "4.6.7"
   },
-  "version": "1.4.0",
+  "version": "1.5.0",
   "license": "MIT",
   "engines": {
     "node": ">=20"

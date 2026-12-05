@@ -1,10 +1,10 @@
-# Konkurrent-tjek
+# Annonceradar
 
 Skriv en konkurrents domæne, og se efter 1-2 minutter, hvilke landingssider deres annoncer sender
 folk hen til, hvilke annoncer der har kørt længst, og hvad de cirka bruger på det. Det er gratis
 og open source, og det kører på din egen computer.
 
-Konkurrent-tjek læser de offentlige annoncebiblioteker, som EU-reglerne har gjort åbne: Meta Ad
+Annonceradar læser de offentlige annoncebiblioteker, som EU-reglerne har gjort åbne: Meta Ad
 Library og Google Ads Transparency Center. Det bruger din egen Chrome eller Edge i baggrunden.
 Du skal ikke have en konto, en API-nøgle eller et abonnement.
 
@@ -33,9 +33,9 @@ Du skal have Google Chrome eller Microsoft Edge på computeren. Vælg så én af
 
 Det er det nemmeste, hvis du bruger [Claude-appen](https://claude.com/download) på computeren.
 
-1. Hent `konkurrent-tjek.mcpb` under **Releases** her på siden.
+1. Hent `annonceradar.mcpb` under **Releases** her på siden.
 2. Dobbeltklik på filen, og tryk Installér i Claude.
-3. Skriv i en samtale: "åbn Konkurrent-tjek" eller "tjek konkurrenten eksempel.dk".
+3. Skriv i en samtale: "åbn Annonceradar" eller "tjek konkurrenten eksempel.dk".
 
 Claude kan både svare i samtalen og åbne programmet i din browser. Du skal ikke installere
 andet.
@@ -92,7 +92,7 @@ Facebook-side i feltet under domænet.
 
 ## God skik
 
-Konkurrent-tjek åbner de samme offentlige sider, som du selv kan åbne i din browser, og det gør
+Annonceradar åbner de samme offentlige sider, som du selv kan åbne i din browser, og det gør
 det i et roligt tempo. Det er lavet til at se på en håndfuld konkurrenter og ikke til at høste
 data i stor stil. Du bruger det på eget ansvar, og du skal selv overholde vilkårene hos Meta og
 Google. Projektet har ingen forbindelse til Meta, Google, LinkedIn eller TikTok.
@@ -102,7 +102,7 @@ annoncer.
 
 ## Dine data
 
-Alt gemmes på din computer i mappen `Konkurrent-tjek` under Dokumenter. Programmet sender
+Alt gemmes på din computer i mappen `Annonceradar` under Dokumenter. Programmet sender
 ikke noget til os eller til andre, og det kan kun nås fra din egen computer (127.0.0.1).
 
 Bruger du Claude-udvidelsen, får Claude svaret på et opslag i samtalen, ligesom alt andet du
@@ -114,7 +114,7 @@ skriver til Claude.
 - `npm run tjek` laver én samlet rapport over flere annoncører. Kopiér
   `konkurrenter.eksempel.txt` til `konkurrenter.txt`, og skriv linkene til annoncebibliotekerne
   der. Filen forklarer, hvordan du finder dem.
-- `npm run pak` bygger `konkurrent-tjek.mcpb`.
+- `npm run pak` bygger `annonceradar.mcpb`.
 - `funnels.mjs` henter og grupperer annoncerne, `lookup.mjs` er opslaget på et domæne,
   `app.mjs` og `app.html` er programmet, og `mcp.mjs` er Claude-udvidelsen.
 

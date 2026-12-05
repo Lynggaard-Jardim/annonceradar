@@ -1,4 +1,4 @@
-// Programmet "Konkurrent-tjek": en lokal server bag app.html. Kun denne computer kan nå den
+// Programmet "Annonceradar": en lokal server bag app.html. Kun denne computer kan nå den
 // (127.0.0.1). `node app.mjs --open` starter den (eller genbruger en, der kører), åbner vinduet og
 // lukker selv efter et kvarter uden brug. Claude-udvidelsen (mcp.mjs) starter den samme server i sin
 // egen proces med startApp(), så programmet også virker uden Node på maskinen.
@@ -153,7 +153,7 @@ export function startApp({ open = false, standalone = false } = {}) {
       resolve(`${ORIGIN}/`);
     });
     server.listen(PORT, HOST, () => {
-      console.log(`Konkurrent-tjek kører på ${ORIGIN}/ (data i ${DATA})`);
+      console.log(`Annonceradar kører på ${ORIGIN}/ (data i ${DATA})`);
       if (open) openWindow();
       if (standalone) setInterval(() => { if (!running.size && Date.now() - lastRequest > IDLE_MS) process.exit(0); }, 60_000);
       resolve(`${ORIGIN}/`);

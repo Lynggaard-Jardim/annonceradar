@@ -1,6 +1,6 @@
-// Claude-udvidelsen "Konkurrent-tjek": slå en virksomheds Meta- og Google-annoncer op ud fra
+// Claude-udvidelsen "Annonceradar": slå en virksomheds Meta- og Google-annoncer op ud fra
 // domænet, til møder og eget brug. Kører på Mac'en med Chrome. stdout er MCP-protokollen, så al
-// logning fra funnels.mjs sendes til stderr. Opslag og rapporter gemmes i ~/Documents/Konkurrent-tjek,
+// logning fra funnels.mjs sendes til stderr. Opslag og rapporter gemmes i ~/Documents/Annonceradar,
 // hvor programmet (app.mjs) også viser dem.
 console.log = (...a) => console.error(...a);
 
@@ -20,9 +20,9 @@ const notDomain = domain => ({ isError: true, content: [{ type: 'text', text: `I
 const facebookPage = z.string().min(3).max(100).optional()
   .describe('Only when an earlier call found no Meta ads for the domain: the exact name of their Facebook page, e.g. "Eksempel ApS"');
 
-const server = new McpServer({ name: 'konkurrent-tjek', version: '1.4.0' });
+const server = new McpServer({ name: 'annonceradar', version: '1.5.0' });
 
-server.registerTool('konkurrent_tjek', {
+server.registerTool('annonceradar_opslag', {
   title: 'Tjek en konkurrents annoncer',
   description:
     'Look up a company\'s ads in Denmark from its website domain, in about a minute: Meta (Facebook/Instagram, from Meta Ad Library) and ' +
@@ -35,7 +35,7 @@ server.registerTool('konkurrent_tjek', {
     'visible; read days running, reach and impressions as the signals, and compare what each ad promises with its landing page and the ' +
     'funnel type (video, webinar, demo, lead form); use a meta-ads-learnings skill if one is available. other_channels holds links to ' +
     'LinkedIn\'s and TikTok\'s own ad libraries, which cannot be read automatically: give them to the user. One domain per call; call again for the next competitor. The result is also ' +
-    `saved for the Konkurrent-tjek program. ${THIRD_PARTY}`,
+    `saved for the Annonceradar program. ${THIRD_PARTY}`,
   inputSchema: {
     domain: z.string().max(200).describe('The company\'s website domain, e.g. "eksempel.dk" (https://, www. and a path are removed)'),
     reach_for_top: z.number().int().min(0).max(40).optional()
@@ -58,12 +58,12 @@ server.registerTool('konkurrent_tjek', {
   }
 });
 
-server.registerTool('konkurrent_rapport', {
+server.registerTool('annonceradar_rapport', {
   title: 'Lav en visuel rapport over en konkurrent',
   description:
     'Build the full visual report for a company (its Meta landing pages with phone screenshots, all its ads with images, reach, and its ' +
     'Google ads) and open it in the browser when it is done. Takes several minutes, so it runs in the background: this call returns at ' +
-    `once with where the report will be. Reports are kept in ~/Documents/Konkurrent-tjek/<domain>/, and each new report for the same ` +
+    `once with where the report will be. Reports are kept in ~/Documents/Annonceradar/<domain>/, and each new report for the same ` +
     `domain is compared with the last one (new ads, stopped ads, reach growth). ${THIRD_PARTY}`,
   inputSchema: { domain: z.string().max(200).describe('The company\'s website domain, e.g. "eksempel.dk"'), facebook_page: facebookPage },
   annotations: { readOnlyHint: false, openWorldHint: true },
@@ -82,10 +82,10 @@ server.registerTool('konkurrent_rapport', {
   };
 });
 
-server.registerTool('konkurrent_program', {
-  title: 'Åbn programmet Konkurrent-tjek',
+server.registerTool('annonceradar_program', {
+  title: 'Åbn programmet Annonceradar',
   description:
-    'Open the Konkurrent-tjek program in the browser: a window where the user looks competitors up by domain, browses between them per ' +
+    'Open the Annonceradar program in the browser: a window where the user looks competitors up by domain, browses between them per ' +
     'company, sees spend, landing pages and ads, and builds full reports. Use it when the user wants to see, browse or click around ' +
     'rather than read an answer in the chat. It runs on this computer only (127.0.0.1) for as long as Claude is open.',
   inputSchema: {},

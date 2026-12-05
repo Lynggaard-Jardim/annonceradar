@@ -1,10 +1,10 @@
 {
   "manifest_version": "0.2",
-  "name": "konkurrent-tjek",
-  "display_name": "Konkurrent-tjek",
-  "version": "1.4.0",
+  "name": "annonceradar",
+  "display_name": "Annonceradar",
+  "version": "1.5.0",
   "description": "Slå en konkurrents annoncer op ud fra domænet: Meta og Google, landingssider, længst kørende annoncer, rækkevidde og anslået forbrug.",
-  "long_description": "Skriv fx \"tjek konkurrenten eksempel.dk\" eller \"åbn Konkurrent-tjek\". Udvidelsen læser de offentlige annoncebiblioteker (Meta Ad Library og Google Ads Transparency Center) med din egen Chrome eller Edge i baggrunden. Du får Facebook-siderne der annoncerer for domænet, hvor annoncerne sender trafikken hen, hvilke der har kørt længst, rækkevidde i EU, et anslået månedligt Meta-forbrug og Google-annoncerne med visninger i Danmark, plus links til LinkedIns og TikToks egne annoncebiblioteker. Programmet åbner i browseren og kører kun på din egen computer. Opslag og rapporter gemmes i Dokumenter/Konkurrent-tjek.",
+  "long_description": "Skriv fx \"tjek konkurrenten eksempel.dk\" eller \"åbn Annonceradar\". Udvidelsen læser de offentlige annoncebiblioteker (Meta Ad Library og Google Ads Transparency Center) med din egen Chrome eller Edge i baggrunden. Du får Facebook-siderne der annoncerer for domænet, hvor annoncerne sender trafikken hen, hvilke der har kørt længst, rækkevidde i EU, et anslået månedligt Meta-forbrug og Google-annoncerne med visninger i Danmark, plus links til LinkedIns og TikToks egne annoncebiblioteker. Programmet åbner i browseren og kører kun på din egen computer. Opslag og rapporter gemmes i Dokumenter/Annonceradar.",
   "author": {
     "name": "Lynggaard Jardim",
     "url": "https://www.lynggaardjardim.dk/da/"
@@ -21,15 +21,15 @@
   },
   "tools": [
     {
-      "name": "konkurrent_tjek",
+      "name": "annonceradar_opslag",
       "description": "Hurtigt opslag af en virksomheds Meta- og Google-annoncer ud fra domænet."
     },
     {
-      "name": "konkurrent_rapport",
+      "name": "annonceradar_rapport",
       "description": "Visuel rapport med landingssider, skærmbilleder og annoncer, åbnes i browseren."
     },
     {
-      "name": "konkurrent_program",
+      "name": "annonceradar_program",
       "description": "Åbner programmet, hvor man slår konkurrenter op og bladrer mellem dem."
     }
   ],

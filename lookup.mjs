@@ -9,7 +9,7 @@ import {
   NO_LINK, fetchGoogleShown, fetchReach, findMetaPages, groupByLanding, launchBrowser, monthlyReach, run, scrapeGoogle, scrapeLibrary, slim,
 } from './funnels.mjs';
 
-export const DATA = path.join(os.homedir(), 'Documents', 'Konkurrent-tjek');
+export const DATA = path.join(os.homedir(), 'Documents', 'Annonceradar');
 const META_MAX = 100; // aktive annoncer pr. side; flere står bag see_all_url
 export const metaUrl = (id, status) =>
   `https://www.facebook.com/ads/library/?active_status=${status}&ad_type=all&country=DK&view_all_page_id=${id}&search_type=page&media_type=all`;
