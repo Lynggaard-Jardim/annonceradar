@@ -1,0 +1,23 @@
+{
+  "name": "konkurrent-tjek",
+  "private": true,
+  "type": "module",
+  "description": "Slå en konkurrents annoncer op ud fra domænet: Meta og Google, landingssider, rækkevidde og anslået forbrug.",
+  "scripts": {
+    "start": "node app.mjs --open",
+    "test": "node --test funnels.test.mjs",
+    "tjek": "node funnels.mjs",
+    "pak": "npx -y @anthropic-ai/mcpb@2.1.2 pack . konkurrent-tjek.mcpb",
+    "lav-app": "node lav-app.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "playwright": "1.62.1",
+    "zod": "4.6.7"
+  },
+  "version": "1.4.0",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  }
+}

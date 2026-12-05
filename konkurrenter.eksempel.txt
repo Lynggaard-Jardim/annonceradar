@@ -1,0 +1,8 @@
+# Til `npm run tjek`: én samlet rapport over flere annoncører på én gang.
+# Kopiér filen til konkurrenter.txt, og skriv ét link pr. linje. Linjer med # springes over.
+#
+# Meta: facebook.com/ads/library → land Danmark → Alle annoncer → søg på navnet →
+# vælg siden i forslagslisten → kopiér adressen. Et søgeord-link virker også.
+# Google: adstransparency.google.com → region Danmark → søg på domænet → kopiér adressen.
+
+https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=DK&q=sommerhus&search_type=keyword_unordered&media_type=all

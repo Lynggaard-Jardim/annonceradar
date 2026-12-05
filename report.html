@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Konkurrenternes landingssider</title>
+<style>
+  /* FRIDAY's farver (mint, skov, kobber). Skriften findes, når programmet viser rapporten; åbnet som fil bruges systemets. */
+  @font-face { font-family: "Schibsted Grotesk"; src: url(/fonts/schibsted.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+  :root {
+    --q1: #F2F7F4; --q2: #1B3229; --loud: #B4552C;
+    --bg: var(--q1); --panel: var(--q1); --ink: var(--q2); --muted: color-mix(in srgb, var(--q2) 74%, var(--q1));
+    --line: color-mix(in srgb, var(--q2) 14%, var(--q1)); --accent: var(--loud); --accent-soft: color-mix(in srgb, var(--q2) 6%, var(--q1));
+    --live: #2f6a47; --off: color-mix(in srgb, var(--q2) 55%, var(--q1));
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: var(--q2); --panel: color-mix(in srgb, var(--q1) 6%, var(--q2)); --ink: var(--q1); --muted: color-mix(in srgb, var(--q1) 66%, var(--q2));
+      --line: color-mix(in srgb, var(--q1) 14%, var(--q2)); --accent: color-mix(in srgb, var(--loud) 55%, var(--q1));
+      --accent-soft: color-mix(in srgb, var(--q1) 8%, var(--q2)); --live: color-mix(in srgb, #2f6a47 55%, var(--q1)); --off: color-mix(in srgb, var(--q1) 45%, var(--q2)); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 "Schibsted Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 18px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  #changes:empty { display: none; }
+  #changes { color: var(--ink); font-weight: 600; }
+  .cols { display: grid; grid-template-columns: 340px minmax(0, 1fr) 420px; height: calc(100vh - 100px); }
+  .cols > * { overflow-y: auto; padding: 16px; }
+  nav { border-right: 1px solid var(--line); }
+  aside { border-left: 1px solid var(--line); background: var(--panel); }
+  nav h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 4px 6px; }
+  nav h2:first-child { margin-top: 0; }
+  nav button { display: block; width: 100%; text-align: left; border: 1px solid transparent; background: none; color: inherit;
+    font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+  nav button:hover { background: var(--panel); }
+  nav button[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  nav .path { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  nav .meta, .small { color: var(--muted); font-size: 13px; }
+  .head { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .head a { color: var(--accent); overflow-wrap: anywhere; font-weight: 600; }
+  .head dl { margin: 10px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 14px; }
+  .head dt { color: var(--muted); }
+  .head dd { margin: 0; }
+  .ads { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .ad { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .ad img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--line); display: block; }
+  .ad .in { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tag { font-size: 12px; padding: 1px 7px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); }
+  .tag.live { color: var(--live); border-color: currentColor; }
+  .tag.off { color: var(--off); }
+  .ad .title { font-weight: 600; }
+  .ad .body { white-space: pre-wrap; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+  .ad .body.open { -webkit-line-clamp: unset; }
+  .ad a { color: var(--accent); font-size: 13px; margin-top: auto; }
+  aside img { width: 100%; border: 1px solid var(--line); border-radius: 10px; display: block; }
+  .empty { color: var(--muted); padding: 24px 4px; }
+  @media (max-width: 1100px) {
+    .cols { display: block; height: auto; }
+    .cols > * { overflow: visible; border: 0; padding: 16px; }
+    aside img { max-width: 420px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Konkurrenternes landingssider</h1>
+  <p id="sum"></p>
+  <p id="changes"></p>
+</header>
+<main class="cols">
+  <nav id="list" aria-label="Landingssider"></nav>
+  <section id="detail" aria-live="polite"></section>
+  <aside id="shot" aria-label="Skærmbillede af landingssiden"></aside>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const NO_LINK = '(intet link)';
+  const el = (tag, props = {}, ...kids) => {
+    const n = Object.assign(document.createElement(tag), props);
+    for (const k of kids) if (k) n.append(k);
+    return n;
+  };
+  const date = s => s ? new Date(s * 1000).toLocaleDateString('da-DK', { day: 'numeric', month: 'short', year: 'numeric' }) : '?';
+  const isG = u => u.startsWith('google:');
+  const short = u => u === NO_LINK ? 'Bliver på Meta (leadformular, Messenger, opslag, opkald)'
+    : isG(u) ? 'Google-annoncer til ' + u.slice(7) : u.replace(/^https:\/\//, '');
+  const range = (lo, hi) => (lo ? fmt(lo) + '-' : 'op til ') + fmt(hi);
+  const n = (x, one, many) => x + ' ' + (x === 1 ? one : many);
+  const fmt = x => x.toLocaleString('da-DK');
+  const signed = x => (x >= 0 ? '+' : '') + fmt(x);
+
+  const pages = D.groups.filter(g => g.url !== NO_LINK && !isG(g.url)).length;
+  document.getElementById('sum').textContent =
+    n(D.ads, 'annonce', 'annoncer') + ' · ' + n(pages, 'landingsside', 'landingssider') +
+    ' · hentet ' + new Date(D.made).toLocaleString('da-DK') + ' · kilde: ' + D.sources.join(', ');
+  if (D.changes) document.getElementById('changes').textContent =
+    'Siden kørslen ' + new Date(D.prev).toLocaleString('da-DK') + ': ' + n(D.changes.fresh, 'ny annonce', 'nye annoncer') +
+    ', ' + D.changes.stopped + ' stoppet, ' + n(D.changes.newPages.length, 'ny landingsside', 'nye landingssider') + '.';
+
+  // Venstre kolonne: annoncører, størst først, og deres landingssider.
+  const byAdv = new Map();
+  for (const g of D.groups) (byAdv.get(g.advertiser) || byAdv.set(g.advertiser, []).get(g.advertiser)).push(g);
+  const total = gs => gs.reduce((s, g) => s + g.count, 0);
+  const list = document.getElementById('list');
+  const buttons = [];
+  for (const [adv, gs] of [...byAdv].sort((a, b) => total(b[1]) - total(a[1]))) {
+    list.append(el('h2', { textContent: adv + ' · ' + total(gs) }));
+    for (const g of gs) {
+      const meta = [n(g.count, 'annonce', 'annoncer'), g.active + ' aktive',
+        g.reach && fmt(g.reach) + ' nået', g.shownHigh && range(g.shownLow, g.shownHigh) + ' visninger',
+        g.fresh && g.fresh + ' nye', 'siden ' + date(g.since)].filter(Boolean);
+      const b = el('button', { type: 'button' },
+        el('span', { className: 'path', textContent: short(g.url) }),
+        g.newPage && el('span', { className: 'tag live', textContent: 'Ny side' }),
+        el('span', { className: 'meta', textContent: meta.join(' · ') }));
+      b.onclick = () => show(g, b);
+      buttons.push(b);
+      list.append(b);
+    }
+  }
+
+  function show(g, btn) {
+    for (const b of buttons) b.setAttribute('aria-current', b === btn);
+    const p = g.page || {};
+    const detail = document.getElementById('detail');
+    const dl = el('dl');
+    const row = (k, v) => v && dl.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
+    row('Sidens titel', p.title);
+    row('Overskrift (h1)', p.h1);
+    if (g.via) row('Annoncerne linker til', g.via.map(short).join(', '));
+    row('Annoncer', n(g.count, 'annonce', 'annoncer') + ', ' + n(g.ads.length, 'unikt indhold', 'unikke indhold'));
+    if (g.reach) row('Nået i EU', fmt(g.reach) + ' personer, summen af de aktive annoncer' + (g.grew != null ? ' (' + signed(g.grew) + ' siden sidst)' : ''));
+    if (g.shownHigh) row('Vist i Danmark', range(g.shownLow, g.shownHigh) + ' gange, summen af de aktive annoncer');
+    if (isG(g.url)) row('Landingsside', 'Google viser ikke, hvilken side annoncerne linker til, kun domænet.');
+    detail.replaceChildren(
+      el('div', { className: 'head' },
+        g.url === NO_LINK || isG(g.url) ? el('strong', { textContent: short(g.url) })
+          : el('a', { href: g.url, target: '_blank', rel: 'noopener noreferrer', textContent: short(g.url) }),
+        dl),
+      el('div', { className: 'ads' }, ...g.ads.map(card)));
+    const shot = document.getElementById('shot');
+    shot.replaceChildren(
+      p.shot ? el('img', { src: p.shot, alt: 'Skærmbillede af ' + short(g.url) + ' på mobil' })
+        : el('p', { className: 'empty', textContent: isG(g.url)
+          ? 'Google viser ikke landingssiden. Se de enkelte annoncer i Ads Transparency Center, eller kig efter samme budskab på domænet.'
+          : g.url === NO_LINK
+          ? 'Annoncerne sender ikke trafik til en hjemmeside, men holder folk på Facebook eller Instagram. Se dem i Ad Library.'
+          : 'Intet skærmbillede: ' + (p.error || 'siden kunne ikke åbnes') }));
+    detail.scrollTop = 0; shot.scrollTop = 0;
+  }
+
+  function card(a) {
+    const tags = el('div', { className: 'tags' },
+      el('span', { className: 'tag ' + (a.active ? 'live' : 'off'), textContent: a.active ? 'Aktiv' : 'Stoppet' }),
+      a.isNew && el('span', { className: 'tag live', textContent: 'Ny siden sidst' }),
+      a.stoppedSince && el('span', { className: 'tag', textContent: 'Stoppet siden sidst' }),
+      el('span', { className: 'tag', textContent: a.days != null ? n(a.days, 'dag', 'dage') : 'ukendt start' }),
+      a.format && el('span', { className: 'tag', textContent: a.format.toLowerCase() }),
+      a.copies > 1 && el('span', { className: 'tag', textContent: '×' + a.copies }),
+      a.cta && el('span', { className: 'tag', textContent: a.cta }));
+    const body = a.body && el('div', { className: 'body', textContent: a.body, title: 'Klik for hele teksten' });
+    if (body) body.onclick = () => body.classList.toggle('open');
+    return el('article', { className: 'ad' },
+      a.thumb ? el('img', { src: a.thumb, alt: '', loading: 'lazy' }) : null,
+      el('div', { className: 'in' }, tags,
+        el('div', { className: 'small', textContent: 'Startede ' + date(a.start) + ' · ' + a.platforms.map(x => x.toLowerCase().replace('_', ' ')).join(', ') }),
+        a.reach != null && el('div', { className: 'small', textContent: 'Nået i EU: ' + fmt(a.reach) + ' personer' +
+          (a.reachBefore != null ? ' (' + signed(a.reach - a.reachBefore) + ' siden sidst)' : '') }),
+        a.shown && el('div', { className: 'small', textContent: 'Vist i Danmark: ' + range(a.shown.low, a.shown.high) + ' gange' +
+          (a.shownBefore ? ' (' + signed(a.shown.high - a.shownBefore.high) + ' siden sidst)' : '') }),
+        a.title && el('div', { className: 'title', textContent: a.title }),
+        body,
+        a.source === 'google'
+          ? el('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Se annoncen i Ads Transparency Center' })
+          : el('a', { href: 'https://www.facebook.com/ads/library/?id=' + encodeURIComponent(a.id), target: '_blank', rel: 'noopener noreferrer', textContent: 'Se annoncen i Ad Library' })));
+  }
+
+  if (buttons.length) buttons[0].click();
+  else document.getElementById('detail').append(el('p', { className: 'empty', textContent: 'Ingen annoncer fundet for linket.' }));
+</script>
+</body>
+</html>

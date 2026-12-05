@@ -1,0 +1,46 @@
+{
+  "manifest_version": "0.2",
+  "name": "konkurrent-tjek",
+  "display_name": "Konkurrent-tjek",
+  "version": "1.4.0",
+  "description": "Slå en konkurrents annoncer op ud fra domænet: Meta og Google, landingssider, længst kørende annoncer, rækkevidde og anslået forbrug.",
+  "long_description": "Skriv fx \"tjek konkurrenten eksempel.dk\" eller \"åbn Konkurrent-tjek\". Udvidelsen læser de offentlige annoncebiblioteker (Meta Ad Library og Google Ads Transparency Center) med din egen Chrome eller Edge i baggrunden. Du får Facebook-siderne der annoncerer for domænet, hvor annoncerne sender trafikken hen, hvilke der har kørt længst, rækkevidde i EU, et anslået månedligt Meta-forbrug og Google-annoncerne med visninger i Danmark, plus links til LinkedIns og TikToks egne annoncebiblioteker. Programmet åbner i browseren og kører kun på din egen computer. Opslag og rapporter gemmes i Dokumenter/Konkurrent-tjek.",
+  "author": {
+    "name": "Lynggaard Jardim",
+    "url": "https://www.lynggaardjardim.dk/da/"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "mcp.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/mcp.mjs"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "konkurrent_tjek",
+      "description": "Hurtigt opslag af en virksomheds Meta- og Google-annoncer ud fra domænet."
+    },
+    {
+      "name": "konkurrent_rapport",
+      "description": "Visuel rapport med landingssider, skærmbilleder og annoncer, åbnes i browseren."
+    },
+    {
+      "name": "konkurrent_program",
+      "description": "Åbner programmet, hvor man slår konkurrenter op og bladrer mellem dem."
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  },
+  "license": "MIT"
+}
