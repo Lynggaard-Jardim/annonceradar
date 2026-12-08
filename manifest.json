@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "annonceradar",
   "display_name": "Annonceradar",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Slå en konkurrents annoncer op ud fra domænet: Meta og Google, landingssider, længst kørende annoncer, rækkevidde og anslået forbrug.",
   "long_description": "Skriv fx \"tjek konkurrenten eksempel.dk\" eller \"åbn Annonceradar\". Udvidelsen læser de offentlige annoncebiblioteker (Meta Ad Library og Google Ads Transparency Center) med din egen Chrome eller Edge i baggrunden. Du får Facebook-siderne der annoncerer for domænet, hvor annoncerne sender trafikken hen, hvilke der har kørt længst, rækkevidde i EU, et anslået månedligt Meta-forbrug og Google-annoncerne med visninger i Danmark, plus links til LinkedIns og TikToks egne annoncebiblioteker. Programmet åbner i browseren og kører kun på din egen computer. Opslag og rapporter gemmes i Dokumenter/Annonceradar.",
   "author": {

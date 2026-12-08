@@ -22,7 +22,7 @@ const notDomain = domain => ({ isError: true, content: [{ type: 'text', text: `I
 const facebookPage = z.string().min(3).max(100).optional()
   .describe('Only when an earlier call found no Meta ads for the domain: the exact name of their Facebook page, e.g. "Eksempel ApS"');
 
-const server = new McpServer({ name: 'annonceradar', version: '1.5.2' });
+const server = new McpServer({ name: 'annonceradar', version: '1.5.3' });
 
 server.registerTool('annonceradar_opslag', {
   title: 'Tjek en konkurrents annoncer',
