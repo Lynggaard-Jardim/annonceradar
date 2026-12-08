@@ -9,7 +9,23 @@ test('monthlyReach giver samme forbrug som Marketing Spend Intelligence for en k
   assert.equal(monthlyReach({ reach: 100, days: 0 }), null);
 });
 import { cleanDomain } from './mcp.mjs';
-import { assignTo, channelLinks, cleanCompany } from './lookup.mjs';
+import { assignTo, channelLinks, cleanCompany, orphans, removeFrom } from './lookup.mjs';
+
+test('sletning: en side fjernes kun fra den ene virksomhed, og kun sider uden virksomhed må slettes fra disken', () => {
+  let c = assignTo(assignTo({}, 'Kunde A', 'konkurrent.dk'), 'Kunde B', 'konkurrent.dk');
+  c = assignTo(c, 'Kunde A', 'kunde-a.dk', true);
+  const a = removeFrom(c, 'Kunde A', 'konkurrent.dk');
+  assert.deepEqual(a['Kunde A'], { egne: ['kunde-a.dk'], konkurrenter: [] });
+  assert.deepEqual(orphans(a, ['konkurrent.dk']), []); // Kunde B har den stadig
+  assert.deepEqual(orphans(removeFrom(a, 'Kunde B', 'konkurrent.dk'), ['konkurrent.dk']), ['konkurrent.dk']);
+  // Hele virksomheden: kun dens egne sider bliver forældreløse.
+  const uden = removeFrom(c, 'Kunde A');
+  assert.deepEqual(Object.keys(uden), ['Kunde B']);
+  assert.deepEqual(orphans(uden, ['kunde-a.dk', 'konkurrent.dk']), ['kunde-a.dk']);
+  assert.deepEqual(removeFrom(c, 'Findes ikke', 'konkurrent.dk'), c);
+  // Aldrig andet end et rent domæne: intet der kan pege ud af datamappen.
+  assert.deepEqual(orphans({}, ['../..', 'virksomheder.json/..', 'Eksempel.dk', '', 'eksempel.dk']), ['eksempel.dk']);
+});
 
 test('channelLinks søger på Facebook-sidens navn, ellers på domænets første led', () => {
   const a = channelLinks('eksempel.dk', { meta: { pages: [{ page: 'Eksempel.io' }] } });

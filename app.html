@@ -68,6 +68,7 @@
   .antal--henter { border-style: dashed; color: var(--muted); }
   .menu__bund { flex: none; padding: 12px 0 16px; border-top: 1px solid var(--hair); }
   .menu__tom { padding: 0 8px; font-size: 13px; color: var(--muted); }
+  .lavet { display: block; margin-top: 12px; text-align: center; font-size: 12px; color: var(--muted); text-decoration: none; }
 
   .knap { display: inline-flex; align-items: center; justify-content: center; gap: 12px; white-space: nowrap; border-radius: 999px; border: 1px solid transparent; padding: 12px 20px; font: 500 14px/1 var(--sans); cursor: pointer; }
   .knap:disabled { opacity: .4; cursor: default; }
@@ -75,6 +76,9 @@
   .knap--kontur { background: transparent; color: var(--ink); border-color: var(--hair-2); }
   .knap--kontur:hover:not(:disabled) { background: var(--hover); }
   .knap--lille { padding: 9px 16px; font-size: 13px; width: 100%; }
+  .knap--stille { background: none; color: var(--muted); margin-top: 4px; }
+  .knap--stille:hover { color: var(--alert); }
+  .knap--stille[hidden] { display: none; }
 
   .indhold { min-width: 0; overflow-y: auto; height: 100dvh; }
   .skaerm { max-width: 75rem; margin: 0 auto; padding: 24px 24px 48px; }
@@ -121,7 +125,7 @@
 <body>
 <div class="ramme">
   <aside class="menu">
-    <a class="menu__brand" href="https://www.lynggaardjardim.dk/da/" target="_blank" rel="noopener" title="Lavet af Lynggaard Jardim"><!--MAERKE--><span>Lynggaard Jardim</span></a>
+    <a class="menu__brand" href="https://www.lynggaardjardim.dk/da/" target="_blank" rel="noopener" title="Lavet af Lynggaard Jardim" aria-label="Lavet af Lynggaard Jardim"><!--MAERKE--></a>
     <div class="firma">
       <label class="maerkat" for="firma">Virksomhed</label>
       <div class="firma__vaelg">
@@ -141,7 +145,11 @@
       <button class="knap knap--kobber">Slå op</button>
     </form>
     <nav class="menu__gruppe" aria-label="Sider for den valgte virksomhed" id="list"></nav>
-    <div class="menu__bund"><button class="knap knap--kontur knap--lille" id="all" type="button">Opdatér alle</button></div>
+    <div class="menu__bund">
+      <button class="knap knap--kontur knap--lille" id="all" type="button">Opdatér alle</button>
+      <button class="knap knap--stille knap--lille" id="slet-firma" type="button">Slet virksomheden</button>
+      <a class="lavet" href="https://www.lynggaardjardim.dk/da/" target="_blank" rel="noopener">Lavet af Lynggaard Jardim</a>
+    </div>
   </aside>
   <main class="indhold"><div class="skaerm" id="main"></div></main>
 </div>
@@ -217,6 +225,7 @@
     const r = await api('/api/opdater-alle', { virksomhed: state.company === UDEN ? undefined : state.company });
     if (r.count) setTimeout(refresh, 500);
   };
+  document.getElementById('slet-firma').onclick = () => removeCompany();
   const firma = document.getElementById('firma');
   firma.onchange = () => { state.company = firma.value; remember(firma.value); location.hash = ''; render(); };
   const nyKnap = document.getElementById('ny-firma'), nyForm = document.getElementById('ny-firma-form');
@@ -259,6 +268,7 @@
     if (!options.some(([v]) => v === state.company)) state.company = options[0][0];
     firma.replaceChildren(...options.map(([v, label]) => el('option', { value: v, textContent: label })));
     firma.value = state.company;
+    document.getElementById('slet-firma').hidden = state.company === UDEN;
   }
 
   function render() {
@@ -303,11 +313,13 @@
       render();
       setTimeout(() => { state.copied = null; render(); }, 3000);
     }, () => alert('Teksten kunne ikke kopieres. Prøv i en anden browser.'));
+    const del = el('button', { type: 'button', className: 'knap knap--kontur', textContent: 'Slet', disabled: !!busy });
+    del.onclick = () => removeDomain(c);
     const line = l ? 'Tjekket ' + when(l.checked) + ' · ' + n(metaActive(l), 'aktiv annonce', 'aktive annoncer') + ' på Meta'
       + (metaSpend(l) ? ' (ca. ' + kr(spend(metaSpend(l))) + ' om måneden)' : '') + ' · ' + n(l.google.total_ads, 'annonce', 'annoncer') + ' på Google' : 'Henter …';
     const out = [el('div', { className: 'sidehoved' },
       el('div', {}, el('h1', { className: 'titel', textContent: c.name || c.domain }), el('p', { className: 'linje', textContent: line })),
-      el('div', { className: 'handlinger' }, again, report, copy))];
+      el('div', { className: 'handlinger' }, again, report, copy, del))];
     if (busy) out.push(el('div', { className: 'besked', textContent: busy === 'rapport'
       ? 'Laver den fulde rapport med skærmbilleder. Det tager typisk 3-10 minutter; du kan se andre konkurrenter imens.'
       : 'Henter annoncer, rækkevidde og forbrug fra Meta og Google. Det tager typisk 1-2 minutter.' }));
@@ -328,6 +340,32 @@
     }
     if (l) out.push(metaView(c.domain, l.meta, l.history), googleView(l.google), ...(c.links ? [otherView(c.links)] : []));
     return out;
+  }
+
+  // Sletning spørger altid først. En side fjernes fra den valgte virksomhed; dens opslag og rapporter slettes
+  // kun, når ingen anden virksomhed har den (serveren afgør det, se remove i lookup.mjs).
+  async function slet(pathname, body, question) {
+    if (!confirm(question)) return;
+    try {
+      const r = await api(pathname, body);
+      if (r.error) return alert(r.error);
+      location.hash = '';
+      Object.assign(state, await api('/api/konkurrenter'));
+      render();
+    } catch (e) { alert(e.message); }
+  }
+  function removeDomain(c) {
+    const company = state.company === UDEN ? undefined : state.company;
+    const name = c.name || c.domain;
+    const others = Object.entries(state.companies || {}).filter(([k, v]) => k !== company && [...v.egne, ...v.konkurrenter].includes(c.domain)).map(([k]) => k);
+    return slet('/api/slet', { domain: c.domain, virksomhed: company }, others.length
+      ? 'Fjern ' + name + ' fra ' + (company || 'listen') + '? Den bliver stående hos ' + others.join(', ') + '.'
+      : 'Slet ' + name + '? Opslaget og rapporterne for ' + name + ' fjernes fra din computer. Det kan ikke fortrydes.');
+  }
+  function removeCompany() {
+    const v = state.companies[state.company];
+    return slet('/api/slet-virksomhed', { navn: state.company }, 'Slet ' + state.company + ' og ' + n(v.egne.length + v.konkurrenter.length, 'side', 'sider')
+      + '? Opslag og rapporter fjernes fra din computer for de sider, ingen anden virksomhed har. Det kan ikke fortrydes.');
   }
 
   // writeText kaldes direkte i klikket, for Safari afviser det efter en pause. Indlejrede browsere kan afvise

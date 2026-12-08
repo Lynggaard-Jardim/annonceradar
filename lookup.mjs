@@ -198,6 +198,35 @@ async function updateCompanies(change) {
   return next;
 }
 
+// Rent: oversigten uden domænet hos virksomheden, eller uden hele virksomheden, når domænet udelades.
+export function removeFrom(companies, company, domain) {
+  const { [company]: v, ...rest } = companies;
+  if (!v || domain === undefined) return rest;
+  return { ...rest, [company]: { ...v, egne: v.egne.filter(d => d !== domain), konkurrenter: v.konkurrenter.filter(d => d !== domain) } };
+}
+
+// Rent: de af domænerne, som ingen virksomhed har. Kun deres mapper må slettes, og kun rigtige domæner,
+// så en rettet virksomheder.json aldrig kan pege ud af datamappen.
+export const orphans = (companies, domains) => domains.filter(d =>
+  cleanDomain(d) === d && !Object.values(companies).some(v => v.egne.includes(d) || v.konkurrenter.includes(d)));
+
+// Fjerner et domæne fra en virksomhed, eller hele virksomheden. Gemte opslag og rapporter slettes kun for de
+// domæner, ingen anden virksomhed har. Giver de slettede domæner.
+export async function remove(company, domain) {
+  const v = company ? (await readCompanies())[company] : null;
+  const touched = domain ? [domain] : [...(v?.egne ?? []), ...(v?.konkurrenter ?? [])];
+  // Uden virksomhed (siden står under "Uden virksomhed") røres oversigten ikke.
+  const gone = [];
+  for (const d of orphans(await updateCompanies(c => (company ? removeFrom(c, company, domain) : c)), touched)) {
+    const dir = path.join(DATA, d);
+    // Kun mapper: virksomheder.json ligner selv et domæne og må aldrig slettes her.
+    if (!(await fs.stat(dir).catch(() => null))?.isDirectory()) continue;
+    await fs.rm(dir, { recursive: true, force: true });
+    gone.push(d);
+  }
+  return gone;
+}
+
 export const assign = (company, domain, own) => updateCompanies(c => assignTo(c, company, domain, own));
 export const addCompany = name => updateCompanies(c => (c[name] ? c : { ...c, [name]: { egne: [], konkurrenter: [] } }));
 

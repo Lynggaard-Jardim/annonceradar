@@ -10,7 +10,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  DATA, addCompany, assign, cleanCompany, cleanDomain, listCompetitors, lookup, openExternal, readCompanies, savedLookup, startReport,
+  DATA, addCompany, assign, cleanCompany, cleanDomain, listCompetitors, lookup, openExternal, readCompanies, remove, savedLookup, startReport,
 } from './lookup.mjs';
 import { markSvg, markSvgColored } from './maerke.mjs';
 
@@ -29,6 +29,7 @@ const IDLE_MS = 15 * 60_000;
 const REACH_ADS = 60;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png' };
 
+const BUSY = 'Der hentes annoncer lige nu. Vent, til det er færdigt, og prøv igen.';
 const running = new Map(); // domæne → "opslag" | "rapport"
 const errors = new Map();
 let lastRequest = Date.now();
@@ -116,8 +117,20 @@ const server = http.createServer(async (req, res) => {
         })();
         return send(res, 202, { count: all.length });
       }
+      if (url.pathname === '/api/slet-virksomhed') {
+        const name = cleanCompany(body.navn);
+        const v = name && (await readCompanies())[name];
+        if (!v) return send(res, 404, { error: 'Virksomheden findes ikke.' });
+        if ([...v.egne, ...v.konkurrenter].some(d => running.has(d))) return send(res, 409, { error: BUSY });
+        return send(res, 200, { slettet: await remove(name) });
+      }
       const domain = cleanDomain(body.domain ?? '');
       if (!domain) return send(res, 400, { error: `"${body.domain ?? ''}" er ikke et domæne. Skriv fx eksempel.dk.` });
+      if (url.pathname === '/api/slet') {
+        if (running.has(domain)) return send(res, 409, { error: BUSY });
+        errors.delete(domain);
+        return send(res, 200, { domain, slettet: await remove(cleanCompany(body.virksomhed), domain) });
+      }
       const given = typeof body.facebook_page === 'string' && body.facebook_page.trim().length >= 3 ? body.facebook_page.trim().slice(0, 100) : undefined;
       if (url.pathname === '/api/opslag') {
         const company = cleanCompany(body.virksomhed);

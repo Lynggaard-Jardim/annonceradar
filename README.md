@@ -71,6 +71,9 @@ På Mac kan du lægge programmet i Programmer og Dock med `npm run lav-app`.
    annoncerne, forbruget og Google-annoncerne.
 4. Tryk **Fuld rapport med skærmbilleder**, når du vil se landingssiderne og alle annoncerne.
 5. Tryk **Opdatér alle** en gang om ugen. Så kan du se, hvad der er nyt, og hvad der er stoppet.
+6. Tryk **Slet** på en konkurrent, du ikke vil følge længere. Så fjernes dens opslag og rapporter
+   fra din computer. Står den også under et andet firma, bliver den stående dér. **Slet
+   virksomheden** nederst i menuen fjerner et helt firma.
 
 Finder programmet ingen annoncer for et domæne, kan konkurrenten godt annoncere alligevel.
 Nogle bruger kun leadformularer uden link til deres hjemmeside. Skriv så navnet på deres
