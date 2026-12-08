@@ -19,7 +19,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FONT_DIR = path.join(HERE, '..', '..', 'website', 'src', 'website', 'assets', 'assets', 'fonts');
 const FONTS = {
   'schibsted.woff2': path.join(FONT_DIR, 'schibsted-grotesk-latin.woff2'),
-  'playfair-italic.woff2': path.join(FONT_DIR, 'playfair-italic-latin.woff2'),
 };
 const HOST = '127.0.0.1';
 // Porten kan flyttes, hvis 4747 er optaget af noget andet på maskinen.
@@ -151,6 +150,7 @@ export function startApp({ open = false, standalone = false } = {}) {
   return new Promise((resolve, reject) => {
     server.once('error', err => {
       if (err.code !== 'EADDRINUSE') return reject(err);
+      console.log(`Annonceradar kører allerede på ${ORIGIN}/`);
       if (open) openWindow();
       if (standalone) setTimeout(() => process.exit(0), 500);
       resolve(`${ORIGIN}/`);
