@@ -23,6 +23,8 @@ Du skal ikke have en konto, en API-nøgle eller et abonnement.
   automatisk.
 - **Den fulde rapport** med mobil-skærmbilleder af konkurrentens landingssider, og hvad der er
   nyt eller stoppet siden sidst.
+- **Analyse i din egen AI.** Kopiér et opslag med ét tryk, og sæt det ind i ChatGPT, Claude,
+  Gemini eller Copilot.
 - **Styr på flere virksomheder.** Hold dit eget firmas konkurrenter adskilt fra dine kunders.
 
 ## Kom i gang
@@ -74,6 +76,15 @@ Finder programmet ingen annoncer for et domæne, kan konkurrenten godt annoncere
 Nogle bruger kun leadformularer uden link til deres hjemmeside. Skriv så navnet på deres
 Facebook-side i feltet under domænet.
 
+## Brug din egen AI
+
+Bruger du ChatGPT, Gemini, Copilot eller Claude i browseren, kan du give den et opslag som tekst.
+Åbn en konkurrent i programmet, tryk **Kopiér til din AI**, og sæt teksten ind i en samtale.
+
+Teksten har de samme tal som skærmen: landingssiderne, de længst kørende annoncer med titel og
+tekst, rækkevidden, det anslåede forbrug og Google-annoncerne. Øverst står et forslag til, hvad
+AI'en skal se efter. Ret det, så det passer til dit spørgsmål.
+
 ## Sådan regnes tallene
 
 - **Nået i EU** er Metas eget tal for hver annonce: antal personer i EU, der har set den.
@@ -111,7 +122,8 @@ Alt gemmes på din computer i mappen `Annonceradar` under Dokumenter. Programmet
 ikke noget til os eller til andre, og det kan kun nås fra din egen computer (127.0.0.1).
 
 Bruger du Claude-udvidelsen, får Claude svaret på et opslag i samtalen, ligesom alt andet du
-skriver til Claude.
+skriver til Claude. Trykker du **Kopiér til din AI**, ligger opslaget på din udklipsholder. Det
+forlader først computeren, når du selv sætter det ind et sted.
 
 ## Til udviklere
 
