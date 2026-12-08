@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Slå en konkurrents annoncer op ud fra domænet: Meta og Google, landingssider, rækkevidde og anslået forbrug.",
   "scripts": {
-    "start": "node app.mjs --open",
+    "prestart": "node -e \"require('fs').existsSync('node_modules/playwright')||require('child_process').execSync('npm install --no-audit --no-fund',{stdio:'inherit'})\"",
+    "start": "node app.mjs",
     "test": "node --test funnels.test.mjs",
     "tjek": "node funnels.mjs",
     "pak": "npx -y @anthropic-ai/mcpb@2.1.2 pack . annonceradar.mcpb",
@@ -15,9 +16,13 @@
     "playwright": "1.62.1",
     "zod": "4.6.7"
   },
-  "version": "1.5.0",
+  "version": "1.5.1",
   "license": "MIT",
   "engines": {
     "node": ">=20"
+  },
+  "bin": {
+    "annonceradar": "app.mjs",
+    "annonceradar-mcp": "mcp.mjs"
   }
 }

@@ -1,8 +1,10 @@
+#!/usr/bin/env node
 // Programmet "Annonceradar": en lokal server bag app.html. Kun denne computer kan nå den
-// (127.0.0.1). `node app.mjs --open` starter den (eller genbruger en, der kører), åbner vinduet og
+// (127.0.0.1). `node app.mjs` starter den (eller genbruger en, der kører), åbner vinduet og
 // lukker selv efter et kvarter uden brug. Claude-udvidelsen (mcp.mjs) starter den samme server i sin
 // egen proces med startApp(), så programmet også virker uden Node på maskinen.
 import { execFile } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -20,7 +22,8 @@ const FONTS = {
   'playfair-italic.woff2': path.join(FONT_DIR, 'playfair-italic-latin.woff2'),
 };
 const HOST = '127.0.0.1';
-const PORT = 4747;
+// Porten kan flyttes, hvis 4747 er optaget af noget andet på maskinen.
+const PORT = Number(process.env.ANNONCERADAR_PORT) || 4747;
 const ORIGIN = `http://${HOST}:${PORT}`;
 const IDLE_MS = 15 * 60_000;
 // Rækkevidde for så mange aktive annoncer (tre ad gangen), så forbruget dækker de fleste; 1-2 minutter i alt.
@@ -161,6 +164,7 @@ export function startApp({ open = false, standalone = false } = {}) {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  startApp({ open: process.argv.includes('--open'), standalone: true }).catch(e => { console.error(e.message); process.exit(1); });
+// realpath: startet gennem npx er argv[1] et link i node_modules/.bin, ikke filen selv.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  startApp({ open: !process.argv.includes('--no-open'), standalone: true }).catch(e => { console.error(e.message); process.exit(1); });
 }

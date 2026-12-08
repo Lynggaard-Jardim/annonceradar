@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // Claude-udvidelsen "Annonceradar": slå en virksomheds Meta- og Google-annoncer op ud fra
 // domænet, til møder og eget brug. Kører på Mac'en med Chrome. stdout er MCP-protokollen, så al
 // logning fra funnels.mjs sendes til stderr. Opslag og rapporter gemmes i ~/Documents/Annonceradar,
@@ -6,6 +7,7 @@ console.log = (...a) => console.error(...a);
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
@@ -20,7 +22,7 @@ const notDomain = domain => ({ isError: true, content: [{ type: 'text', text: `I
 const facebookPage = z.string().min(3).max(100).optional()
   .describe('Only when an earlier call found no Meta ads for the domain: the exact name of their Facebook page, e.g. "Eksempel ApS"');
 
-const server = new McpServer({ name: 'annonceradar', version: '1.5.0' });
+const server = new McpServer({ name: 'annonceradar', version: '1.5.1' });
 
 server.registerTool('annonceradar_opslag', {
   title: 'Tjek en konkurrents annoncer',
@@ -99,6 +101,6 @@ server.registerTool('annonceradar_program', {
   }
 });
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   await server.connect(new StdioServerTransport());
 }

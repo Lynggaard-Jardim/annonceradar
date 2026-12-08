@@ -42,19 +42,24 @@ andet.
 
 ### 2. Fra koden
 
-Det kræver [Node.js](https://nodejs.org) 20 eller nyere.
-
-1. Hent koden: tryk **Code** og **Download ZIP** øverst på siden, og pak den ud. Eller klon
-   repoet med git.
-2. Åbn en terminal i mappen, og kør:
+Det kræver [Node.js](https://nodejs.org) 20 eller nyere og git. Åbn en terminal, og kør:
 
 ```bash
-npm install
+git clone https://github.com/Lynggaard-Jardim/annonceradar.git
+cd annonceradar
 npm start
 ```
 
-Programmet åbner i din browser. På Mac kan du lægge det i Programmer og Dock med
-`npm run lav-app`.
+Første gang henter `npm start` selv det, programmet skal bruge. Derefter åbner programmet i din
+browser. Du opdaterer med `git pull`.
+
+Vil du ikke have en mappe liggende, kan du starte programmet med én linje:
+
+```bash
+npx -y github:Lynggaard-Jardim/annonceradar
+```
+
+På Mac kan du lægge programmet i Programmer og Dock med `npm run lav-app`.
 
 ## Sådan bruger du det
 
