@@ -113,7 +113,7 @@ AI'en skal se efter. Ret det, så det passer til dit spørgsmål.
 
 ## Grænser
 
-- Programmet er testet på macOS. Windows og Linux er ikke testet endnu. Opret gerne en issue,
+- Programmet er testet på macOS og Windows. Linux er ikke testet endnu. Opret gerne en issue,
   hvis noget ikke virker.
 - Programmet er på dansk, og det finder annoncer, der er vist i Danmark.
 - Ændrer Meta eller Google deres sider, kan et opslag fejle eller komme tomt tilbage, indtil
