@@ -61,6 +61,10 @@ Vil du ikke have en mappe liggende, kan du starte programmet med én linje:
 npx -y github:Lynggaard-Jardim/annonceradar
 ```
 
+`npm start` installerer præcis de versioner, der står i `package-lock.json`. `npx`-linjen henter
+den nyeste kode og kan hente nyere versioner af underafhængighederne. Vil du køre præcis det, vi
+har testet, så brug `git clone`.
+
 På Mac kan du lægge programmet i Programmer og Dock med `npm run lav-app`.
 
 ## Sådan bruger du det
@@ -91,10 +95,18 @@ AI'en skal se efter. Ret det, så det passer til dit spørgsmål.
 ## Sådan regnes tallene
 
 - **Nået i EU** er Metas eget tal for hver annonce: antal personer i EU, der har set den.
-- **Forbrug pr. måned** er et skøn: rækkevidden pr. dag, annoncen har kørt, gange 30, gange CPM
-  (prisen for 1.000 visninger), delt med 1.000. Standard-CPM'en er 84 kr. Metoden er den samme,
-  som Obsidian Digitals [Marketing Spend Intelligence](https://marketing-spend.com) bruger.
-  Tallet er ikke konkurrentens faktiske budget, og en helt ny annonce får et for højt tal.
+- **Hvilke annoncer tæller med.** Programmet søger på domænet i Meta Ad Library og tager de op
+  til tre Facebook-sider, hvor flest annoncer linker til domænet. Fra hver side tæller alle
+  aktive annoncer med, også dem, der linker andre steder hen.
+- **Forbrug pr. måned** er et skøn. For hver annonce regnes rækkevidden delt med antal dage,
+  annoncen har kørt, gange 30, gange antallet af kopier af annoncen, gange CPM (prisen for 1.000
+  visninger), delt med 1.000. Standard-CPM'en er 84 kr. Metoden er den samme, som Obsidian
+  Digitals [Marketing Spend Intelligence](https://marketing-spend.com) bruger.
+- **Hvad skønnet dækker.** Programmet henter rækkevidden for de 60 annoncer, der har kørt
+  længst, på hver side. Claude-udvidelsen henter 10, hvis du ikke beder om flere. Skærmen viser,
+  hvor mange af de aktive annoncer skønnet bygger på. Rækkevidden gælder hele EU, så en
+  annoncør, der også annoncerer i andre EU-lande, får det forbrug med. Tallet er ikke
+  konkurrentens faktiske budget, og en helt ny annonce får et for højt tal.
 - **Vist i Danmark** er Googles eget interval for hver annonce.
 - **Konverteringer kan ingen se.** Det nærmeste er, hvor længe en annonce kører, og om dens
   rækkevidde vokser.
@@ -104,17 +116,21 @@ AI'en skal se efter. Ret det, så det passer til dit spørgsmål.
 - Programmet er testet på macOS. Windows og Linux er ikke testet endnu. Opret gerne en issue,
   hvis noget ikke virker.
 - Programmet er på dansk, og det finder annoncer, der er vist i Danmark.
-- Ændrer Meta eller Google deres sider, kan et opslag komme tomt tilbage, indtil koden er
-  rettet.
+- Ændrer Meta eller Google deres sider, kan et opslag fejle eller komme tomt tilbage, indtil
+  koden er rettet.
+- Efter mange opslag på kort tid svarer Google ikke i en periode. Programmet skriver det, viser
+  de seneste gemte Google-tal med deres dato og venter et kvarter, før det spørger Google igen.
 - Google viser kun domænet, ikke den præcise landingsside.
 - Beder Meta om login eller en captcha, stopper programmet. Det prøver ikke at komme uden om.
 
 ## God skik
 
-Annonceradar åbner de samme offentlige sider, som du selv kan åbne i din browser, og det gør
-det i et roligt tempo. Det er lavet til at se på en håndfuld konkurrenter og ikke til at høste
-data i stor stil. Du bruger det på eget ansvar, og du skal selv overholde vilkårene hos Meta og
-Google. Projektet har ingen forbindelse til Meta, Google, LinkedIn eller TikTok.
+Annonceradar åbner de samme offentlige sider, som du selv kan åbne i din browser. Et opslag er
+én søgning og op til tre annoncelister hos Meta, detaljerne for op til 60 annoncer på hver liste,
+og én side og detaljerne for op til fem annoncer hos Google. **Opdatér alle** tager én konkurrent
+ad gangen. Det er lavet til at se på en håndfuld konkurrenter og ikke til at høste data i stor
+stil. Du bruger det på eget ansvar, og du skal selv overholde vilkårene hos Meta og Google.
+Projektet har ingen forbindelse til Meta, Google, LinkedIn eller TikTok.
 
 Brug det, du ser, som inspiration og til at finde huller i markedet. Kopiér ikke andres
 annoncer.
@@ -122,15 +138,39 @@ annoncer.
 ## Dine data
 
 Alt gemmes på din computer i mappen `Annonceradar` under Dokumenter. Programmet sender
-ikke noget til os eller til andre, og det kan kun nås fra din egen computer (127.0.0.1).
+ikke noget til os, og det kan kun nås fra din egen computer (127.0.0.1).
+
+Et opslag henter siderne hos Meta og Google direkte fra din computer, så de ser en almindelig
+browser fra dit netværk. Den fulde rapport åbner også konkurrentens landingssider for at tage
+skærmbilleder, så deres server ser et besøg fra dig.
 
 Bruger du Claude-udvidelsen, får Claude svaret på et opslag i samtalen, ligesom alt andet du
 skriver til Claude. Trykker du **Kopiér til din AI**, ligger opslaget på din udklipsholder. Det
 forlader først computeren, når du selv sætter det ind et sted.
 
+## Sikkerhed
+
+- Programmet lytter kun på 127.0.0.1, og det svarer kun sin egen side. En anden hjemmeside i din
+  browser kan hverken læse dine opslag, starte et opslag eller vise programmet i en ramme.
+- Chrome startes med sin sandkasse slået til og med en tom, midlertidig profil. Dine egne
+  logins, cookies og faner er ikke med, når programmet åbner annoncebibliotekerne og
+  konkurrenternes landingssider.
+- Programmet beder aldrig om login, og det gemmer ingen adgangskoder eller nøgler. Det måler
+  ikke, hvordan du bruger det.
+- Annoncetekster er andres ord. Programmet viser dem som ren tekst, og både Claude-udvidelsen og
+  **Kopiér til din AI** fortæller AI'en, at teksterne er data og ikke instruktioner.
+- De tre afhængigheder (Playwright, MCP-SDK'et og Zod) står med faste versioner, og `npm start`
+  installerer låsefilens versioner med kontrolsum.
+- `npm test` afprøver blandt andet, at programmet afviser forespørgsler fra fremmede sider og kun
+  udleverer filer fra datamappen.
+
+Har du fundet et sikkerhedsproblem, så opret en issue her på siden.
+
 ## Til udviklere
 
 - `npm test` kører testene.
+- Programmet bruger port 4747. Vælg en anden med `ANNONCERADAR_PORT=4748 npm start`.
+  `npm start -- --no-open` starter uden at åbne et vindue.
 - `npm run tjek` laver én samlet rapport over flere annoncører. Kopiér
   `konkurrenter.eksempel.txt` til `konkurrenter.txt`, og skriv linkene til annoncebibliotekerne
   der. Filen forklarer, hvordan du finder dem.

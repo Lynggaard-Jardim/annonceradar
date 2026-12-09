@@ -3,6 +3,7 @@
 // svar, der kommer, når man scroller), tager et mobil-skærmbillede af hver landingsside og
 // skriver en HTML-rapport i rapporter/<dato_tid>/. Ingen API-nøgle, ingen Apify.
 import { chromium, devices } from 'playwright';
+import { realpathSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -150,12 +151,13 @@ async function previousRun(dir) {
 }
 
 // Chrome eller Edge på maskinen, hvis en af dem findes (så ingen browser skal hentes eller pakkes med),
-// ellers Playwrights egen Chromium.
+// ellers Playwrights egen Chromium. chromiumSandbox: Playwright slår ellers browserens sandkasse fra, og
+// rapporten åbner landingssider, som fremmede har valgt.
 export async function launchBrowser() {
   for (const channel of ['chrome', 'msedge']) {
-    try { return await chromium.launch({ channel }); } catch { /* prøv den næste */ }
+    try { return await chromium.launch({ channel, chromiumSandbox: true }); } catch { /* prøv den næste */ }
   }
-  try { return await chromium.launch(); } catch {
+  try { return await chromium.launch({ chromiumSandbox: true }); } catch {
     throw new Error('Fandt hverken Google Chrome, Microsoft Edge eller Playwrights Chromium. Installér Google Chrome, og prøv igen.');
   }
 }
@@ -173,7 +175,7 @@ export async function scrapeLibrary(ctx, url, max) {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.waitForTimeout(3000);
     html = await page.content();
-    if (html.includes('"xfb_ad_library_is_captcha_required":true') || /\/login|checkpoint/.test(page.url())) {
+    if (html.includes('"xfb_ad_library_is_captcha_required":true') || /\/login|checkpoint/.test(new URL(page.url()).pathname)) {
       throw new Error('Meta beder om login eller captcha. Værktøjet omgår det ikke: åbn linket i en browser i stedet.');
     }
     for (const m of html.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) parseInto(m[1], found);
@@ -186,8 +188,11 @@ export async function scrapeLibrary(ctx, url, max) {
     still = found.size === before ? still + 1 : 0;
   }
   await page.close();
-  const total = Number(html.match(/"search_results_connection":\{"count":(\d+)/)?.[1] ?? found.size);
-  return { ads: [...found.values()].slice(0, max), total: Math.max(total, found.size) };
+  const count = html.match(/"search_results_connection":\{"count":(\d+)/)?.[1];
+  // Ingen annoncer og ikke Metas eget nul: siden er ikke læst (Meta har ændret den, eller listen kom aldrig).
+  // Det må ikke ligne "ingen annoncer".
+  if (!found.size && count !== '0') throw new Error('Meta svarede ikke med en annonceliste. Prøv igen om lidt.');
+  return { ads: [...found.values()].slice(0, max), total: Math.max(Number(count ?? 0), found.size) };
 }
 
 // Finder de Facebook-sider, der annoncerer for et domæne: søg på domænet, og tag annoncøren på de
@@ -195,7 +200,8 @@ export async function scrapeLibrary(ctx, url, max) {
 export async function findMetaPages(ctx, domain, pageName) {
   const url = `https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=DK&q=${encodeURIComponent(domain)}&search_type=keyword_unordered&media_type=all`;
   const { ads } = await scrapeLibrary(ctx, url, 60);
-  const ours = u => { try { const h = new URL(u).hostname; return h === domain || h.endsWith('.' + domain); } catch { return false; } };
+  const host = h => h === domain || h.endsWith('.' + domain);
+  const ours = u => { try { return host(new URL(u).hostname); } catch { return false; } };
   const pages = new Map();
   const tally = (s, byName) => {
     const p = pages.get(s.page_id) ?? { id: s.page_id, name: s.page_name, hits: 0, ...(byName ? { byName: true } : {}) };
@@ -204,7 +210,7 @@ export async function findMetaPages(ctx, domain, pageName) {
   };
   for (const a of ads) {
     const s = a.snapshot;
-    if (landingsOf(s).some(ours) || (s.caption || '').toLowerCase().includes(domain)) tally(s, false);
+    if (landingsOf(s).some(ours) || host((s.caption || '').toLowerCase().replace(/^https?:\/\//, '').split('/')[0])) tally(s, false);
   }
   // Annoncører med kun leadformularer linker ikke til domænet. Så kan brugeren give sidens navn
   // ("Eksempel ApS"), og kun sider med hele det navn i deres eget navn tæller. Et gæt ud fra domænets
@@ -217,16 +223,38 @@ export async function findMetaPages(ctx, domain, pageName) {
   return [...pages.values()].sort((a, b) => b.hits - a.hits);
 }
 
+// Efter mange opslag sender Google browseren til en side om "usædvanlig trafik" i stedet for annoncerne.
+// Det omgår vi ikke: opslaget meldes som afvist (blocked), og Google får ro i en pause.
+const GOOGLE_PAUSE = 15 * 60_000;
+let googlePausedUntil = 0;
+
 export async function scrapeGoogle(ctx, url, max, all = true) {
+  if (Date.now() < googlePausedUntil) return { ads: [], total: 0, blocked: true };
   const page = await ctx.newPage();
   const found = new Map();
+  let failed = false;
   page.on('response', r => {
     if (r.url().includes('SearchService/SearchCreatives')) {
-      r.json().then(j => { for (const c of j['1'] ?? []) found.set(c['2'], c); }, () => {});
+      if (!r.ok()) failed = true;
+      r.json().then(j => { for (const c of Array.isArray(j?.['1']) ? j['1'] : []) if (c?.['2']) found.set(c['2'], c); }).catch(() => {});
     }
   });
-  await page.goto(url, { waitUntil: 'networkidle', timeout: 60_000 }).catch(() => {});
+  await page.goto(url, { waitUntil: 'networkidle', timeout: 60_000 }).catch(() => { failed = true; });
+  // Afvist er ikke det samme som nul annoncer: siden er en anden end den, vi bad om.
+  const at = page.url();
+  if (!isGoogle(at)) {
+    await page.close();
+    // Ingen side overhovedet er forbindelsen, ikke Google: det er en fejl, ikke en afvisning med pause.
+    if (!/^https?:/.test(at)) throw new Error('Google svarede ikke. Tjek forbindelsen, og prøv igen.');
+    googlePausedUntil = Date.now() + GOOGLE_PAUSE;
+    return { ads: [], total: 0, blocked: true };
+  }
   const shownTotal = (await page.locator('body').innerText().catch(() => '')).match(/~?([\d.]+) annonce/)?.[1];
+  // Siden blev ikke færdig, eller Googles svar var en fejl, og der er intet at vise: det er ikke nul annoncer.
+  if (failed && !found.size && !shownTotal) {
+    await page.close();
+    throw new Error('Google svarede ikke med en annonceliste. Prøv igen om lidt.');
+  }
   // Et domæne viser først 40 annoncer; "Se alle" åbner listen, der indlæses ved scroll.
   if (all) {
     await page.getByText(/Se alle|See all/i).first().click({ timeout: 5000 }).then(() => page.waitForTimeout(2000), () => {});
@@ -264,6 +292,8 @@ export async function fetchGoogleShown(ctx, ads) {
 
 async function shoot(ctx, url, file) {
   const page = await ctx.newPage();
+  // Sidens egne scripts kører med: efter et minut lukkes den, så den ikke kan holde rapporten fast.
+  const guard = setTimeout(() => page.close().catch(() => {}), 60_000);
   try {
     await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
     await page.waitForTimeout(2000);
@@ -280,12 +310,13 @@ async function shoot(ctx, url, file) {
       return { title: document.title.trim(), h1: document.querySelector('h1')?.innerText.trim() ?? '', height: h };
     });
     await page.screenshot({ path: file, type: 'jpeg', quality: 70, fullPage: true,
-      clip: { x: 0, y: 0, width: page.viewportSize().width, height: info.height } });
-    return { title: info.title, h1: info.h1, finalUrl: normalize(page.url()), ok: true };
+      clip: { x: 0, y: 0, width: page.viewportSize().width, height: Math.min(Math.max(Number(info.height) || 800, 1), 6000) } });
+    return { title: String(info.title).slice(0, 300), h1: String(info.h1).slice(0, 300), finalUrl: normalize(page.url()), ok: true };
   } catch (e) {
     return { error: String(e.message).split('\n')[0] };
   } finally {
-    await page.close();
+    clearTimeout(guard);
+    await page.close().catch(() => {});
   }
 }
 
@@ -323,7 +354,8 @@ export const monthlyReach = ad => (ad.reach != null && ad.days ? (ad.reach / ad.
 
 async function download(url, file) {
   try {
-    const r = await fetch(url);
+    if (!/^https:\/\//.test(url)) return false;
+    const r = await fetch(url, { signal: AbortSignal.timeout(20_000) });
     if (!r.ok) return false;
     await fs.writeFile(file, Buffer.from(await r.arrayBuffer()));
     return true;
@@ -332,6 +364,11 @@ async function download(url, file) {
 
 async function main() {
   const args = process.argv.slice(2);
+  // Et ukendt flag (også --help) må ikke starte en kørsel mod Meta og Google.
+  if (args.some(a => a.startsWith('--') && !/^--(max|reach)=\d+$/.test(a))) {
+    console.error('Brug: npm run tjek -- [--max=300] [--reach=200] [links]. Uden links læses konkurrenter.txt.');
+    process.exit(1);
+  }
   const max = Number(args.find(a => a.startsWith('--max='))?.slice(6)) || 300;
   let urls = args.filter(a => !a.startsWith('--'));
   if (!urls.length) {
@@ -362,17 +399,21 @@ export async function run({ urls, max = 300, reachMax = 200, dir }) {
   try {
     const desk = await browser.newContext({ locale: 'da-DK', viewport: { width: 1280, height: 900 } });
     const raw = new Map(), google = new Map();
+    let googleBlocked = false;
     for (const u of urls) {
       console.log(`Henter annoncer: ${u}`);
-      if (isGoogle(u)) for (const ad of (await scrapeGoogle(desk, u, max)).ads) google.set(ad.id, ad);
-      else for (const a of (await scrapeLibrary(desk, u, max)).ads) raw.set(a.ad_archive_id, a);
+      if (isGoogle(u)) {
+        const g = await scrapeGoogle(desk, u, max);
+        if (g.blocked) { googleBlocked = true; console.log('Google afviste opslaget. Rapporten laves uden Google-annoncer.'); }
+        for (const ad of g.ads) google.set(ad.id, ad);
+      } else for (const a of (await scrapeLibrary(desk, u, max)).ads) raw.set(a.ad_archive_id, a);
     }
     const ads = [...[...raw.values()].map(a => slim(a)), ...google.values()];
     console.log(`${ads.length} annoncer fundet. Henter annoncebilleder ...`);
     // Meta-billedlinks udløber efter nogle uger, så rapporten gemmer sin egen kopi.
     for (let i = 0; i < ads.length; i += 20) {
       await Promise.all(ads.slice(i, i + 20).map(async ad => {
-        if (ad.thumb && await download(ad.thumb, path.join(out, 'img', `${ad.id}.jpg`))) ad.thumb = `img/${ad.id}.jpg`;
+        if (ad.thumb && /^[\w-]+$/.test(ad.id) && await download(ad.thumb, path.join(out, 'img', `${ad.id}.jpg`))) ad.thumb = `img/${ad.id}.jpg`;
       }));
     }
 
@@ -411,7 +452,7 @@ export async function run({ urls, max = 300, reachMax = 200, dir }) {
     }
     if (changes) console.log(`Siden ${prev.made}: ${changes.fresh} nye annoncer, ${changes.stopped} stoppet, ${changes.newPages.length} nye landingssider.`);
 
-    const data = { made: new Date().toISOString(), sources: urls, ads: ads.length, groups, prev: prev?.made ?? null, changes };
+    const data = { made: new Date().toISOString(), sources: urls, ads: ads.length, groups, prev: prev?.made ?? null, changes, googleBlocked };
     await fs.writeFile(path.join(out, 'ads.json'), JSON.stringify(data, null, 1));
     const tpl = await fs.readFile(path.join(HERE, 'report.html'), 'utf8');
     const json = JSON.stringify(data).replace(/</g, '\\u003c');
@@ -423,6 +464,6 @@ export async function run({ urls, max = 300, reachMax = 200, dir }) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   main().catch(e => { console.error(e.message); process.exit(1); });
 }

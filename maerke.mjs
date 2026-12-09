@@ -1,19 +1,11 @@
-// Lynggaard Jardims mærke som SVG. I firmaets eget repo læses det fra hjemmesidens ene kilde
-// (mark-paths.ts); i det offentlige repo fra assets/maerke.svg, som eksporten skriver derfra.
+// Lynggaard Jardims mærke som SVG, læst fra assets/maerke.svg.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SOURCE = path.join(HERE, '..', '..', 'website', 'src', 'website', 'frontend', 'ui', 'mark-paths.ts');
-export const ASSET = path.join(HERE, 'assets', 'maerke.svg');
+export const ASSET = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets', 'maerke.svg');
 
-export async function markSvg() {
-  const src = await fs.readFile(SOURCE, 'utf8').catch(() => '');
-  const get = key => src.match(new RegExp(`${key}: '([^']+)'`))?.[1];
-  if (!get('dark') || !get('accent')) return fs.readFile(ASSET, 'utf8').catch(() => '');
-  return `<svg class="maerke" viewBox="${get('viewBox')}" aria-hidden="true" focusable="false"><path fill="currentColor" d="${get('dark')}"/><path class="maerke__kobber" d="${get('accent')}"/></svg>`;
-}
+export const markSvg = () => fs.readFile(ASSET, 'utf8').catch(() => '');
 
 // Med faste farver, til ikon og favicon, hvor der ikke er noget stilark.
 export const markSvgColored = async () => (await markSvg())

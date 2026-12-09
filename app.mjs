@@ -15,11 +15,6 @@ import {
 import { markSvg, markSvgColored } from './maerke.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// Skrifterne findes kun i firmaets eget repo (hjemmesidens filer); ellers bruges systemets skrift.
-const FONT_DIR = path.join(HERE, '..', '..', 'website', 'src', 'website', 'assets', 'assets', 'fonts');
-const FONTS = {
-  'schibsted.woff2': path.join(FONT_DIR, 'schibsted-grotesk-latin.woff2'),
-};
 const HOST = '127.0.0.1';
 // Porten kan flyttes, hvis 4747 er optaget af noget andet på maskinen.
 const PORT = Number(process.env.ANNONCERADAR_PORT) || 4747;
@@ -32,6 +27,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json'
 const BUSY = 'Der hentes annoncer lige nu. Vent, til det er færdigt, og prøv igen.';
 const running = new Map(); // domæne → "opslag" | "rapport"
 const errors = new Map();
+let updatingAll = false;
 let lastRequest = Date.now();
 
 const send = (res, code, data) => {
@@ -62,7 +58,14 @@ const server = http.createServer(async (req, res) => {
   // Kun under eget navn (mod DNS rebinding), og POST kun som JSON, så en fremmed hjemmeside ikke
   // kan sende forespørgsler hertil uden browserens CORS-tjek.
   if (![`${HOST}:${PORT}`, `localhost:${PORT}`].includes(req.headers.host)) return send(res, 403, { error: 'Forkert vært' });
-  const url = new URL(req.url, ORIGIN);
+  // En fremmed hjemmeside må hverken hente herfra (billede, fetch) eller vise programmet i en ramme. Et
+  // almindeligt link hertil er i orden. Browseren fortæller selv, hvor forespørgslen kommer fra.
+  const from = req.headers['sec-fetch-site'];
+  if (from && from !== 'same-origin' && from !== 'none' && req.headers['sec-fetch-dest'] !== 'document') return send(res, 403, { error: 'Kun fra programmet selv' });
+  res.setHeader('x-frame-options', 'SAMEORIGIN');
+  res.setHeader('x-content-type-options', 'nosniff');
+  let url;
+  try { url = new URL(req.url, ORIGIN); } catch { return send(res, 400, { error: 'Ugyldig adresse' }); }
   try {
     if (req.method === 'GET' && url.pathname === '/') {
       const html = (await fs.readFile(path.join(HERE, 'app.html'), 'utf8')).replace('<!--MAERKE-->', await markSvg());
@@ -73,11 +76,6 @@ const server = http.createServer(async (req, res) => {
       const svg = await markSvgColored();
       res.writeHead(200, { 'content-type': 'image/svg+xml' });
       return res.end(svg);
-    }
-    if (req.method === 'GET' && url.pathname.startsWith('/fonts/') && FONTS[url.pathname.slice(7)]) {
-      const font = await fs.readFile(FONTS[url.pathname.slice(7)]);
-      res.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'max-age=86400' });
-      return res.end(font);
     }
     if (req.method === 'GET' && url.pathname === '/api/konkurrenter') {
       return send(res, 200, {
@@ -103,18 +101,24 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { navn: name });
       }
       if (url.pathname === '/api/opdater-alle') {
-        // Kun den valgte virksomheds sider, når en er valgt.
-        const company = (await readCompanies())[cleanCompany(body.virksomhed)];
-        const mine = company && new Set([...company.egne, ...company.konkurrenter]);
-        const all = (await listCompetitors()).filter(c => !mine || mine.has(c.domain));
+        if (updatingAll) return send(res, 409, { error: BUSY });
+        // Den valgte virksomheds sider. Uden en virksomhed: kun de sider, ingen virksomhed har.
+        const companies = await readCompanies();
+        const name = cleanCompany(body.virksomhed);
+        const company = name ? companies[name] : undefined;
+        const theirs = new Set(Object.values(company ? { company } : companies).flatMap(v => [...v.egne, ...v.konkurrenter]));
+        const all = (await listCompetitors()).filter(c => theirs.has(c.domain) === !!company);
+        updatingAll = true;
         (async () => {
           for (const c of all) {
-            if (running.has(c.domain)) continue;
+            // I gang, eller slettet mens den stod i kø: spring over.
+            if (running.has(c.domain) || !(await fs.stat(path.join(DATA, c.domain)).catch(() => null))) continue;
             running.set(c.domain, 'opslag');
+            errors.delete(c.domain);
             await lookup(c.domain, REACH_ADS, c.lookup?.facebook_page ?? undefined)
               .catch(e => errors.set(c.domain, e.message)).finally(() => running.delete(c.domain));
           }
-        })();
+        })().finally(() => { updatingAll = false; });
         return send(res, 202, { count: all.length });
       }
       if (url.pathname === '/api/slet-virksomhed') {
@@ -160,9 +164,16 @@ function openWindow() {
 // standalone: processen er kun programmet, så den lukker efter et kvarter uden brug og, hvis en anden
 // allerede kører på porten, straks efter at vinduet er åbnet. Fra udvidelsen lever den med Claude.
 export function startApp({ open = false, standalone = false } = {}) {
+  if (server.listening) {
+    if (open) openWindow();
+    return Promise.resolve(`${ORIGIN}/`);
+  }
   return new Promise((resolve, reject) => {
-    server.once('error', err => {
+    server.once('error', async err => {
       if (err.code !== 'EADDRINUSE') return reject(err);
+      // Porten er optaget: er det Annonceradar selv (programmet eller Claude-udvidelsen), eller noget andet?
+      const other = await fetch(`${ORIGIN}/api/konkurrenter`, { signal: AbortSignal.timeout(3000) }).then(r => r.json()).catch(() => null);
+      if (!other?.competitors) return reject(new Error(`Port ${PORT} er optaget af et andet program. Vælg en anden port med ANNONCERADAR_PORT, fx ANNONCERADAR_PORT=4748.`));
       console.log(`Annonceradar kører allerede på ${ORIGIN}/`);
       if (open) openWindow();
       if (standalone) setTimeout(() => process.exit(0), 500);
@@ -171,7 +182,17 @@ export function startApp({ open = false, standalone = false } = {}) {
     server.listen(PORT, HOST, () => {
       console.log(`Annonceradar kører på ${ORIGIN}/ (data i ${DATA})`);
       if (open) openWindow();
-      if (standalone) setInterval(() => { if (!running.size && Date.now() - lastRequest > IDLE_MS) process.exit(0); }, 60_000);
+      if (standalone) {
+        let tick = Date.now();
+        setInterval(() => {
+          // Efter dvale kommer tikket for sent: den åbne side får en runde til at melde sig, før der lukkes.
+          if (Date.now() - tick > 150_000) lastRequest = Date.now();
+          tick = Date.now();
+          if (running.size || Date.now() - lastRequest <= IDLE_MS) return;
+          console.log('Annonceradar lukker efter et kvarter uden brug.');
+          process.exit(0);
+        }, 60_000);
+      }
       resolve(`${ORIGIN}/`);
     });
   });

@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { normalize, landingsOf, slim, groupByLanding, compare, googleAd, isGoogle, monthlyReach, NO_LINK } from './funnels.mjs';
+import { assignTo, channelLinks, cleanCompany, cleanDomain, keepGoogle, orphans, removeFrom } from './lookup.mjs';
 
 test('monthlyReach giver samme forbrug som Marketing Spend Intelligence for en kendt annonce', () => {
   // Aflæst på marketing-spend.com 2026-11-21: 322.562 nået på 156 dage = 744 USD om måneden ved 12 USD CPM.
@@ -8,8 +15,6 @@ test('monthlyReach giver samme forbrug som Marketing Spend Intelligence for en k
   assert.equal(monthlyReach({ reach: null, days: 10 }), null);
   assert.equal(monthlyReach({ reach: 100, days: 0 }), null);
 });
-import { cleanDomain } from './mcp.mjs';
-import { assignTo, channelLinks, cleanCompany, orphans, removeFrom } from './lookup.mjs';
 
 test('sletning: en side fjernes kun fra den ene virksomhed, og kun sider uden virksomhed må slettes fra disken', () => {
   let c = assignTo(assignTo({}, 'Kunde A', 'konkurrent.dk'), 'Kunde B', 'konkurrent.dk');
@@ -53,7 +58,10 @@ test('cleanDomain tager kun et domæne og aldrig en lokal adresse', () => {
   assert.equal(cleanDomain('firma.dk'), 'firma.dk');
   assert.equal(cleanDomain('lynggaardjardim.dk:443'), 'lynggaardjardim.dk');
   assert.equal(cleanDomain('blåbærgrød.dk'), 'xn--blbrgrd-fxak7p.dk');
-  for (const bad of ['localhost', '127.0.0.1', 'http://10.0.0.1/', 'Eksempel ApS', '']) assert.equal(cleanDomain(bad), null);
+  assert.equal(cleanDomain('müller.de'), 'xn--mller-kva.de');
+  assert.equal(cleanDomain('eksempel.dk.'), 'eksempel.dk');
+  // En IP skrevet som tal i anden form, og datamappens egne filnavne, er heller ikke domæner.
+  for (const bad of ['localhost', '127.0.0.1', 'http://10.0.0.1/', '0x7f.1', 'virksomheder.json', 'virksomheder.json.tmp', 'Eksempel ApS', '']) assert.equal(cleanDomain(bad), null);
 });
 
 test('googleAd læser Googles annonceliste og samler under domænet', () => {
@@ -118,4 +126,57 @@ test('groupByLanding tæller kopier og aktive og sorterer længst kørende øver
   assert.equal(g.active, 4);
   assert.equal(g.since, now - 50 * 86400);
   assert.deepEqual(g.ads.map(a => a.id), ['3', '1', '2']);
+});
+
+test('Google afviser opslaget: de gemte tal bliver stående med deres dato, og uden gemte tal er der intet nul', () => {
+  // Siden, Google sender browseren til efter mange opslag, er ikke annoncebiblioteket.
+  assert.equal(isGoogle('https://www.google.com/sorry/index?continue=https://adstransparency.google.com/%3Fregion%3DDK%26domain%3Deksempel.dk'), false);
+  const fresh = { total_ads: 2, formats: { tekst: 2 } };
+  assert.equal(keepGoogle(fresh, null, 'eksempel.dk'), fresh);
+  const prev = { checked: '2026-11-21T14:57:46.062Z', google: { total_ads: 5, formats: { tekst: 5 } } };
+  const kept = keepGoogle({ blocked: true }, prev, 'eksempel.dk');
+  assert.deepEqual([kept.total_ads, kept.formats, kept.blocked, kept.as_of], [5, { tekst: 5 }, true, prev.checked]);
+  // Afvist igen ved næste opslag: tallene er stadig fra den dag, Google sidst svarede.
+  assert.equal(keepGoogle({ blocked: true }, { checked: '2026-12-08T23:54:53.269Z', google: kept }, 'eksempel.dk').as_of, prev.checked);
+  for (const none of [null, { checked: '2026-12-08T23:54:53.269Z', google: keepGoogle({ blocked: true }, null, 'eksempel.dk') }]) {
+    const first = keepGoogle({ blocked: true }, none, 'eksempel.dk');
+    assert.deepEqual([first.total_ads, first.blocked, first.as_of], [null, true, null]);
+    assert.match(first.see_all_url, /domain=eksempel\.dk/);
+  }
+});
+
+test('serveren svarer kun programmet selv: forkert vært, fremmede sider, andet end JSON og stier uden for datamappen afvises', async t => {
+  // Det rigtige program i sin egen proces, med en tom hjemmemappe og en ledig port. Intet opslag startes.
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'annonceradar-test-'));
+  const port = await new Promise(done => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => done(p)); }); });
+  const app = spawn(process.execPath, ['app.mjs', '--no-open'], { env: { ...process.env, HOME: home, USERPROFILE: home, ANNONCERADAR_PORT: String(port) } });
+  t.after(async () => { app.kill(); await fs.rm(home, { recursive: true, force: true }); });
+  await new Promise((ready, failed) => { app.stdout.on('data', ready); app.on('exit', () => failed(new Error('programmet startede ikke'))); });
+
+  const ask = (pathname, headers = {}, method = 'GET') => new Promise((done, failed) => {
+    const req = http.request({ host: '127.0.0.1', port, path: pathname, method, headers }, res => { res.resume(); res.on('end', () => done(res)); });
+    req.on('error', failed);
+    req.end(method === 'POST' ? '{"navn":"Mit firma"}' : undefined);
+  });
+  const status = async (...a) => (await ask(...a)).statusCode;
+
+  const page = await ask('/');
+  assert.equal(page.statusCode, 200);
+  assert.equal(page.headers['x-frame-options'], 'SAMEORIGIN');
+  // DNS rebinding: et fremmed navn, der peger på 127.0.0.1.
+  assert.equal(await status('/', { host: `ond.eksempel.dk:${port}` }), 403);
+  // En fremmed hjemmeside, der henter data eller viser programmet i en ramme. Et almindeligt link er i orden.
+  assert.equal(await status('/api/konkurrenter', { 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'empty' }), 403);
+  assert.equal(await status('/', { 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'iframe' }), 403);
+  assert.equal(await status('/', { 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'document' }), 200);
+  assert.equal(await status('/api/konkurrenter', { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'empty' }), 200);
+  // En formular på en fremmed side kan ikke sende JSON uden browserens CORS-tjek.
+  assert.equal(await status('/api/virksomhed', { 'content-type': 'text/plain' }, 'POST'), 415);
+  assert.equal(await status('/api/virksomhed', { 'content-type': 'application/json' }, 'POST'), 200);
+  // Kun filer i datamappen.
+  for (const p of ['/filer/..%2F..%2F..%2Fetc%2Fpasswd', '/filer/%2e%2e/%2e%2e/hemmelig.json', '/filer/..%5C..%5Chemmelig.json']) assert.equal(await status(p), 404);
+  assert.equal(await status('/filer/virksomheder.json'), 200);
+  // En adresse, der ikke kan læses, må ikke lukke programmet.
+  assert.equal(await status('//'), 400);
+  assert.equal(await status('/'), 200);
 });

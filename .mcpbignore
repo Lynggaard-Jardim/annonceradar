@@ -1,12 +1,8 @@
 rapporter/
-udgivelse/
 *.mcpb
 *.test.mjs
 konkurrenter.txt
 konkurrenter.eksempel.txt
-eksport.mjs
 lav-app.mjs
-CLAUDE.md
 README.md
 .gitignore
-lancering.md

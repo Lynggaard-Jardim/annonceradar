@@ -59,14 +59,18 @@ await fs.writeFile(path.join(APP, 'Contents', 'Info.plist'), `<?xml version="1.0
 // Startprogrammet starter serveren i baggrunden og slutter selv. Kører serveren allerede, åbner den nye
 // bare vinduet og lukker igen (app.mjs, EADDRINUSE). Finder giver en kort PATH, derfor Homebrews mapper.
 const launcher = path.join(APP, 'Contents', 'MacOS', 'Annonceradar');
+// Stierne i enkelte citationstegn, så shell'en aldrig læser noget i dem. Mappen med den node, der kører nu,
+// står først i PATH (nvm og lignende kender Finder ikke). Den er en sti med versionsnummer, som forsvinder
+// ved en opgradering, så de faste mapper står bagefter.
+const sh = s => `'${s.replaceAll("'", `'\\''`)}'`;
 await fs.writeFile(launcher, `#!/bin/sh
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-cd ${JSON.stringify(HERE)} || exit 1
-nohup node app.mjs --open >> "$HOME/Library/Logs/Annonceradar.log" 2>&1 &
+export PATH=${sh(path.dirname(process.execPath))}:/opt/homebrew/bin:/usr/local/bin:"$PATH"
+cd ${sh(HERE)} || exit 1
+nohup node app.mjs >> "$HOME/Library/Logs/Annonceradar.log" 2>&1 &
 `);
 await fs.chmod(launcher, 0o755);
 
-const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'konkurrent-ikon-'));
+const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'annonceradar-ikon-'));
 try {
   await makeIcon(tmp);
 } finally {

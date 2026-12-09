@@ -5,18 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Konkurrenternes landingssider</title>
 <style>
-  /* FRIDAY's farver (mint, skov, kobber). Skriften findes, når programmet viser rapporten; åbnet som fil bruges systemets. */
-  @font-face { font-family: "Schibsted Grotesk"; src: url(/fonts/schibsted.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+  /* Samme tre farver som programmet: mint, skov og kobber. */
   :root {
     --q1: #F2F7F4; --q2: #1B3229; --loud: #B4552C;
     --bg: var(--q1); --panel: var(--q1); --ink: var(--q2); --muted: color-mix(in srgb, var(--q2) 74%, var(--q1));
     --line: color-mix(in srgb, var(--q2) 14%, var(--q1)); --accent: var(--loud); --accent-soft: color-mix(in srgb, var(--q2) 6%, var(--q1));
-    --live: #2f6a47; --off: color-mix(in srgb, var(--q2) 55%, var(--q1));
+    --live: #2f6a47; --off: color-mix(in srgb, var(--q2) 72%, var(--q1));
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: var(--q2); --panel: color-mix(in srgb, var(--q1) 6%, var(--q2)); --ink: var(--q1); --muted: color-mix(in srgb, var(--q1) 66%, var(--q2));
       --line: color-mix(in srgb, var(--q1) 14%, var(--q2)); --accent: color-mix(in srgb, var(--loud) 55%, var(--q1));
-      --accent-soft: color-mix(in srgb, var(--q1) 8%, var(--q2)); --live: color-mix(in srgb, #2f6a47 55%, var(--q1)); --off: color-mix(in srgb, var(--q1) 45%, var(--q2)); }
+      --accent-soft: color-mix(in srgb, var(--q1) 8%, var(--q2)); --live: color-mix(in srgb, #2f6a47 55%, var(--q1)); --off: color-mix(in srgb, var(--q1) 60%, var(--q2)); }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
@@ -100,11 +99,14 @@
   if (D.changes) document.getElementById('changes').textContent =
     'Siden kørslen ' + new Date(D.prev).toLocaleString('da-DK') + ': ' + n(D.changes.fresh, 'ny annonce', 'nye annoncer') +
     ', ' + D.changes.stopped + ' stoppet, ' + n(D.changes.newPages.length, 'ny landingsside', 'nye landingssider') + '.';
+  if (D.googleBlocked) document.getElementById('changes').textContent +=
+    ' Google afviste opslaget, så Google-annoncerne mangler i denne rapport. Det betyder ikke, at der ingen er. Vent mindst et kvarter, og lav rapporten igen.';
 
   // Venstre kolonne: annoncører, størst først, og deres landingssider.
   const byAdv = new Map();
   for (const g of D.groups) (byAdv.get(g.advertiser) || byAdv.set(g.advertiser, []).get(g.advertiser)).push(g);
-  const total = gs => gs.reduce((s, g) => s + g.count, 0);
+  // En annonce med flere landingssider står i flere grupper, men tælles én gang (med sine kopier).
+  const total = gs => [...new Map(gs.flatMap(g => g.ads).map(a => [a.id, a.copies || 1])).values()].reduce((s, x) => s + x, 0);
   const list = document.getElementById('list');
   const buttons = [];
   for (const [adv, gs] of [...byAdv].sort((a, b) => total(b[1]) - total(a[1]))) {
@@ -138,7 +140,7 @@
     if (isG(g.url)) row('Landingsside', 'Google viser ikke, hvilken side annoncerne linker til, kun domænet.');
     detail.replaceChildren(
       el('div', { className: 'head' },
-        g.url === NO_LINK || isG(g.url) ? el('strong', { textContent: short(g.url) })
+        !/^https?:\/\//.test(g.url) ? el('strong', { textContent: short(g.url) })
           : el('a', { href: g.url, target: '_blank', rel: 'noopener noreferrer', textContent: short(g.url) }),
         dl),
       el('div', { className: 'ads' }, ...g.ads.map(card)));
@@ -163,9 +165,13 @@
       a.copies > 1 && el('span', { className: 'tag', textContent: '×' + a.copies }),
       a.cta && el('span', { className: 'tag', textContent: a.cta }));
     const body = a.body && el('div', { className: 'body', textContent: a.body, title: 'Klik for hele teksten' });
-    if (body) body.onclick = () => body.classList.toggle('open');
+    if (body) {
+      body.tabIndex = 0;
+      body.onclick = () => body.classList.toggle('open');
+      body.onkeydown = e => { if (e.key === 'Enter') body.click(); };
+    }
     return el('article', { className: 'ad' },
-      a.thumb ? el('img', { src: a.thumb, alt: '', loading: 'lazy' }) : null,
+      /^(img\/|https:\/\/)/.test(a.thumb || '') ? el('img', { src: a.thumb, alt: '', loading: 'lazy' }) : null,
       el('div', { className: 'in' }, tags,
         el('div', { className: 'small', textContent: 'Startede ' + date(a.start) + ' · ' + a.platforms.map(x => x.toLowerCase().replace('_', ' ')).join(', ') }),
         a.reach != null && el('div', { className: 'small', textContent: 'Nået i EU: ' + fmt(a.reach) + ' personer' +
